@@ -1,14 +1,29 @@
-# SatoshiQuantum session simulator
+# SatoshiQuantum session and TLS simulator
 
 [![CI](https://github.com/QORIENTA/satoshiquantum-simulator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/QORIENTA/satoshiquantum-simulator/actions/workflows/ci.yml) · [Usage terms](LICENSE) · [Support](https://github.com/QORIENTA/.github/blob/main/SUPPORT.md)
 
 An offline teaching model of short-lived permissions, node outages, approvals, reply deadlines and TLS 1.3 key share choices.
 
-[Explore the online QORIENTA lab](https://qorienta.com/lab/simulator)
+[Explore the online QORIENTA lab](https://qorienta.com/lab/simulator) · [Enterprise assessment](https://qorienta.com/assessment) · [Request a pilot](https://qorienta.com/partnerships?project=simulator#proposal)
 
 ## Open the simulator
 
 Download the repository, extract it and open [index.html](index.html) in a modern browser with JavaScript enabled. Keep the files together. No server, account, package installation or network connection is required.
+
+## What's new in 1.2.0
+
+Use the section selector to switch exercises without resetting inputs, votes, validation messages or open details. The session clock keeps running when you switch away. Use **Reset** to clear a session. The browser's Back and Forward controls revisit sections.
+
+| Section | Offline bookmark | Exercise |
+| --- | --- | --- |
+| Session | `index.html#session` | Collect votes before the deadline. |
+| Replay | `index.html#replay` | Run one sequence against two policies. |
+| Paired delays | `index.html#paired-delays` | Compare late replies across different windows. |
+| Handshake cost | `index.html#handshake-cost` | Compare first message sizes and retries. |
+
+Press **Tab** to focus the selected section. **Left** and **Right** switch sections, wrapping at either end. **Home** and **End** jump to the first and last. **Enter** or **Space** activates the focused tab. Press **Tab** again to reach its panel and controls.
+
+Bookmarks remember only the section. Reloading starts a new exercise. To keep a result, download its JSON report. External links for the assessment and pilot request open online in a new tab without attaching your settings or reports.
 
 ## Run a session
 
@@ -33,7 +48,7 @@ The bars show elapsed time as a fraction of each lifetime. A vote outside a poli
 
 ## Explore paired delays
 
-Open **Explore paired delays**. Each of three fictional paths returns one reply per second for 16 rounds. A reply counts as late at or after the selected deadline. The clock and voting controls above run independently.
+Open **Paired delays**. Each of three fictional paths returns one reply per second for 16 rounds. A reply counts as late at or after the selected deadline. The session clock and voting controls run independently.
 
 1. Keep paths A and B and the 100 ms deadline. In a four-second window, the comparison uses every possible pairing of A and B replies within those four rounds. Averaging the results across windows gives an independence reference.
 2. Switch to one 16-second window. The same six rounds still have two late replies. The reference changes enough that the observed rate goes from below it to above it.
@@ -43,7 +58,7 @@ These invented examples illustrate how grouping can affect interpretation. They 
 
 ## Compare TLS key shares
 
-[Open the handshake comparison](https://qorienta.com/lab/simulator#handshake-cost) or select **Compare TLS key shares** offline. Each client advertises X25519MLKEM768 (hybrid) and X25519 (classical), in that order. They differ only in which entries they send in the first ClientHello.
+[Open the handshake comparison](https://qorienta.com/lab/simulator#handshake-cost) or select **Handshake cost** offline. Each client advertises X25519MLKEM768 (hybrid) and X25519 (classical), in that order. They differ only in which entries they send in the first ClientHello.
 
 | Server policy | Selection in this example |
 | --- | --- |
@@ -73,3 +88,5 @@ The simulated key is a timer. The votes are local controls. This model performs 
 Use Node.js 22 or 24 and run `node --test` in this folder. [Session tests](session.test.mjs) cover all 32 default vote combinations, expiry boundaries, single use, recovery, policy validation, alert handling and trace replay. [Paired delay tests](paired.test.mjs) check the reference against an enumeration of all pairings, including every path, grouping and permitted deadline.
 
 [Handshake cost tests](cost.test.mjs) cover all 12 combinations of initial shares and server policies, retry sizes, budget boundaries, hybrid requirements, input ranges and zero-delay retries.
+
+[Section tests](sections.test.mjs) check the HTML relationships, keyboard controls, fragment navigation, history and retention of panel state using Node event targets.

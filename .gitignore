@@ -13,6 +13,9 @@
 !/cost.js
 !/cost.test.mjs
 !/styles.css
+!/mark.svg
+!/sections.js
+!/sections.test.mjs
 !/.github/
 !/.github/workflows/
 !/.github/workflows/ci.yml

@@ -86,12 +86,12 @@
       const x = Math.sin(angle), y = -Math.cos(angle);
       const down = state.offline.includes(i+1);
       const approved = state.approvals.includes(i+1);
-      const color = down ? "#ffb881" : approved ? "#66efd0" : "#779ab7";
+      const color = down ? "#ffb881" : approved ? "#54E3D0" : "#779ab7";
       const cx = 110+92*x, cy = 110+92*y;
       shape("line", {x1:110+65*x, y1:110+65*y, x2:cx, y2:cy, stroke:color,
         "stroke-width":2, "stroke-dasharray":down ? "3 3" : "none"});
       shape("circle", {cx, cy, r:13, fill:approved ? color : "#102642", stroke:color, "stroke-width":1.5});
-      shape("text", {x:cx, y:cy+5, fill:approved ? "#091d36" : down ? color : "#fff",
+      shape("text", {x:cx, y:cy+5, fill:approved ? "#071526" : down ? color : "#fff",
         "font-size":14, "text-anchor":"middle"}).textContent = name;
     });
     get("availability").textContent = state.offline.length+" offline · "+state.approvals.length+" approved";
