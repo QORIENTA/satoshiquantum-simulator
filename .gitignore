@@ -8,6 +8,8 @@
 !/README.md
 !/session.js
 !/session.test.mjs
+!/paired.js
+!/paired.test.mjs
 !/styles.css
 !/.github/
 !/.github/workflows/

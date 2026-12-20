@@ -232,6 +232,61 @@
     compare();
   }
 
+  function renderDelays() {
+    const input = get("pair-deadline");
+    const valid = input.validity.valid;
+    input.setAttribute("aria-invalid", String(!valid));
+    get("pair-error").hidden = valid;
+    get("pair-results").hidden = get("pair-download").disabled = !valid;
+    if (!valid) return null;
+
+    const report = window.pairedDelays(get("pair-path").value, Number(get("pair-window").value), input.valueAsNumber);
+    const {path, rounds, deadline, both, observed, expected, windows, samples} = report;
+    const percent = value => value.toFixed(1) + "%";
+    const [left, right] = path;
+    for (const key of ["observed", "expected"]) {
+      get("pair-" + key).textContent = percent(report[key]);
+      get("pair-" + key + "-bar").style.width = report[key] + "%";
+    }
+    get("pair-count").textContent = "Both replies were late in " + both + " of " + rounds + " rounds.";
+    const comparison = observed === expected ? "matches" : observed > expected ? "exceeds" : "falls below";
+    get("pair-summary").textContent = "For " + left + " and " + right + ", the observed rate of " +
+      percent(observed) + " " + comparison + " the reference of " + percent(expected) + ".";
+    get("pair-margins").textContent = "Late " + left + " / " + right;
+    get("pair-left").textContent = "Path " + left;
+    get("pair-right").textContent = "Path " + right;
+    function tableRow(label, ...cells) {
+      const row = element("tr");
+      const key = element("th", label);
+      key.scope = "row";
+      row.append(key, ...cells);
+      return row;
+    }
+    get("pair-rows").replaceChildren(...windows.map(w => tableRow(w.start + "–" + w.end,
+      element("td", w.lateLeft + " / " + w.lateRight),
+      element("td", percent(w.observed)), element("td", percent(w.expected)))));
+    const timeCell = ms => ms >= deadline ? element("td", ms + " · late", "pair-late") : element("td", String(ms));
+    get("pair-samples").replaceChildren(...samples.map(([a, b], i) =>
+      tableRow(String(i + 1), timeCell(a), timeCell(b))));
+    return report;
+  }
+  get("pair-settings").addEventListener("input", renderDelays);
+  get("pair-reset").addEventListener("click", () => {
+    get("pair-path").value = "AB";
+    get("pair-window").value = "4";
+    get("pair-deadline").value = "100";
+    renderDelays();
+  });
+  get("pair-download").addEventListener("click", () => {
+    const report = renderDelays();
+    if (report) download("paired-delays", {
+      scope: "Synthetic reply times only. Each round lasts one second.",
+      units: {samples:"milliseconds", deadline:"milliseconds", windowSize:"rounds", observed:"percent", expected:"percent"},
+      ...report
+    });
+  });
+  renderDelays();
+
   for (const id of ["live","a","b"]) {
     get(id).addEventListener("input",event=>{
       if (event.target.id===id+"-count") {
