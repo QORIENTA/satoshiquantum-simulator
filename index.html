@@ -3,36 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SatoshiQuantum session simulator | QORIENTA</title>
+  <title>SatoshiQuantum session and TLS simulator | QORIENTA</title>
   <meta name="description" content="Explore voting policies, paired delays and TLS 1.3 handshake costs with synthetic examples in the SatoshiQuantum simulator.">
-  <meta name="theme-color" content="#081a32">
+  <meta name="theme-color" content="#071526">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script defer src="session.js"></script>
   <script defer src="paired.js"></script>
   <script defer src="cost.js"></script>
+  <script defer src="sections.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <header>
     <div class="wrap brandbar">
       <div class="brand">
-        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
-          <circle cx="17" cy="17" r="12.5" stroke="currentColor" stroke-width="3.4"/>
-          <path d="m18 19 13 13" stroke="currentColor" stroke-width="3.4"/>
-          <ellipse cx="17" cy="17" rx="17" ry="6" transform="rotate(-26 17 17)" stroke="#5af0cf" stroke-width="1.6"/>
-        </svg>
-        QORIENTA
+        <img src="mark.svg" alt="QORIENTA" width="38" height="38">
+        <span aria-hidden="true">QORIENTA</span>
       </div>
       <a href="https://qorienta.com/lab/simulator">Open online lab <span aria-hidden="true">↗</span></a>
     </div>
   </header>
   <main class="wrap">
     <div class="intro">
-      <p class="eyebrow">SatoshiQuantum <span>/</span> Educational simulation</p>
-      <h1>Session simulator</h1>
-      <p>Can you collect enough votes before the simulated key expires? Try an outage or compare two approval policies.</p>
+      <p class="eyebrow">SatoshiQuantum <span>/</span> Offline lab · v1.2.0</p>
+      <h1>Session and TLS simulator</h1>
+      <p>Explore approvals, outages and TLS handshakes with synthetic data. Switch sections without losing your work.</p>
     </div>
     <noscript>This simulator needs JavaScript. Enable it and reopen this page.</noscript>
+    <div class="sections" role="tablist" aria-label="Simulator sections">
+      <a role="tab" id="tab-session" href="#session" aria-controls="session" aria-selected="true"><span aria-hidden="true">01</span> Session</a>
+      <a role="tab" id="tab-replay" href="#replay" aria-controls="replay" aria-selected="false" tabindex="-1"><span aria-hidden="true">02</span> Replay</a>
+      <a role="tab" id="tab-delays" href="#paired-delays" aria-controls="paired-delays" aria-selected="false" tabindex="-1"><span aria-hidden="true">03</span> Paired delays</a>
+      <a role="tab" id="tab-cost" href="#handshake-cost" aria-controls="handshake-cost" aria-selected="false" tabindex="-1"><span aria-hidden="true">04</span> Handshake cost</a>
+    </div>
+    <div id="session" role="tabpanel" aria-labelledby="tab-session" tabindex="0">
     <div class="configuration">
       <fieldset class="settings" id="live">
           <legend>Session policy</legend>
@@ -43,10 +48,8 @@
           </div>
           <p id="live-error" role="alert" class="validation" hidden>Enter a whole number from 5 to 300 seconds.</p>
         </fieldset>
-      <div><p>Choose 5–300 seconds and 1–9 nodes. The policy stays fixed once you start.</p>
-        <a href="#replay">Compare two policies ↓</a>
-        <a href="#paired-delays">Explore paired delays ↓</a>
-        <a href="#handshake-cost">Compare TLS key shares ↓</a></div>
+      <div><p>Can you collect enough votes before time runs out?</p>
+        <p>Choose 5–300 seconds and 1–9 nodes. Once you start, the policy stays fixed and the clock keeps running across sections.</p></div>
     </div>
     <div class="layout">
       <section class="panel" aria-labelledby="panel-title">
@@ -100,7 +103,16 @@
         <button id="export" class="export" type="button" disabled>Export session (JSON)</button>
       </aside>
     </div>
-    <section class="replay" id="replay" aria-labelledby="compare-title">
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Try the default policy</h2>
+      <ol>
+        <li><h3>Take a node offline</h3><p>Approve three nodes, then choose Fail on one. Restore it and try the check before approving again.</p></li>
+        <li><h3>Wait out the clock</h3><p>Collect three approvals and wait 30 seconds. The deadline still applies once you reach the threshold.</p></li>
+        <li><h3>Interrupt a session</h3><p>Simulate an alert before running the check. Notice how the session closes and its approvals clear.</p></li>
+      </ol>
+    </section>
+    </div>
+    <section class="replay" id="replay" role="tabpanel" aria-labelledby="tab-replay" tabindex="0" hidden>
       <div class="heading">
         <div><span>Policy replay · Simulation</span><h2 id="compare-title">One timeline, two policies</h2></div>
         <button type="button" class="download" id="export-replay">Export comparison (JSON)</button>
@@ -152,7 +164,7 @@
       </table>
       <p class="caption">A failed node loses its vote. Restoring the node leaves it ready to vote again. A node outside the configured group has no vote. Replays leave your live session unchanged.</p>
     </section>
-    <section class="replay" id="paired-delays" aria-labelledby="pair-title">
+    <section class="replay" id="paired-delays" role="tabpanel" aria-labelledby="tab-delays" tabindex="0" hidden>
       <div class="heading">
         <div><span>Paired delays · Synthetic data</span><h2 id="pair-title">When are both replies late?</h2></div>
         <button type="button" class="download" id="pair-download">Export delays (JSON)</button>
@@ -204,7 +216,7 @@
       </div>
       <p class="caption">This exercise uses invented reply times. It cannot predict quorum reliability and has no effect on the session clock. <a href="https://qorienta.com/research/paired-delays">Read the research summary</a>.</p>
     </section>
-    <section class="replay" id="handshake-cost" aria-labelledby="cost-title">
+    <section class="replay" id="handshake-cost" role="tabpanel" aria-labelledby="tab-cost" tabindex="0" hidden>
       <div class="heading">
         <div><span>TLS 1.3 · Synthetic scenario</span><h2 id="cost-title">Which key shares should go first?</h2></div>
         <button type="button" class="download" id="cost-download">Export costs (JSON)</button>
@@ -243,13 +255,14 @@
       </details>
       <p class="caption">This exercise counts client handshake messages only. It excludes server bytes, cookies, record and transport overhead, packet loss and processing time. Eligibility checks your two constraints and cannot establish security or predict connection success. <a href="https://qorienta.com/research/handshake-cost">Read the research summary</a>.</p>
     </section>
-    <section class="guide" aria-labelledby="guide-title">
-      <h2 id="guide-title">Try the default policy</h2>
-      <ol>
-        <li><h3>Take a node offline</h3><p>Approve three nodes, then choose Fail on one. Restore it and try the check before approving again.</p></li>
-        <li><h3>Wait out the clock</h3><p>Collect three approvals and wait 30 seconds. The deadline still applies once you reach the threshold.</p></li>
-        <li><h3>Interrupt a session</h3><p>Simulate an alert before running the check. Notice how the session closes and its approvals clear.</p></li>
-      </ol>
+    <section class="next" aria-labelledby="next-title">
+      <div>
+        <p class="eyebrow">Online tools <span>/</span> QORIENTA</p>
+        <h2 id="next-title">Plan your next step</h2>
+        <p>Both links open in a new tab. Simulator inputs and reports stay on your device.</p>
+      </div>
+      <a href="https://qorienta.com/assessment" target="_blank" rel="noopener noreferrer">Enterprise assessment <span aria-hidden="true">↗</span></a>
+      <a href="https://qorienta.com/partnerships?project=simulator#proposal" target="_blank" rel="noopener noreferrer">Request a pilot <span aria-hidden="true">↗</span></a>
     </section>
   </main>
   <footer class="wrap">
