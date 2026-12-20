@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SatoshiQuantum session simulator | QORIENTA</title>
-  <meta name="description" content="Test a voting policy, take nodes offline and replay the same decisions under different time limits.">
+  <meta name="description" content="Test a voting policy, take nodes offline and explore how often two replies miss a deadline together.">
   <meta name="theme-color" content="#081a32">
   <link rel="stylesheet" href="styles.css">
   <script defer src="session.js"></script>
+  <script defer src="paired.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -42,7 +43,8 @@
           <p id="live-error" role="alert" class="validation" hidden>Enter a whole number from 5 to 300 seconds.</p>
         </fieldset>
       <div><p>Choose 5–300 seconds and 1–9 nodes. The policy stays fixed once you start.</p>
-        <a href="#replay">Compare two policies ↓</a></div>
+        <a href="#replay">Compare two policies ↓</a>
+        <a href="#paired-delays">Explore paired delays ↓</a></div>
     </div>
     <div class="layout">
       <section class="panel" aria-labelledby="panel-title">
@@ -147,6 +149,58 @@
         <tbody id="rows"></tbody>
       </table>
       <p class="caption">A failed node loses its vote. Restoring the node leaves it ready to vote again. A node outside the configured group has no vote. Replays leave your live session unchanged.</p>
+    </section>
+    <section class="replay" id="paired-delays" aria-labelledby="pair-title">
+      <div class="heading">
+        <div><span>Paired delays · Synthetic data</span><h2 id="pair-title">When are both replies late?</h2></div>
+        <button type="button" class="download" id="pair-download">Export delays (JSON)</button>
+      </div>
+      <p>Two paths each return one reply per second for 16 rounds. At or after the deadline, a reply counts as late. Try a longer window and watch which number changes.</p>
+      <fieldset class="settings" id="pair-settings">
+        <legend>Timing controls</legend>
+        <div class="fields">
+          <label>Paths<select id="pair-path">
+            <option value="AB">A and B</option><option value="AC">A and C</option><option value="BC">B and C</option>
+          </select></label>
+          <label>Window<select id="pair-window">
+            <option value="4">4 s</option><option value="8">8 s</option><option value="16">16 s</option>
+          </select></label>
+          <label>Deadline (ms)<input type="number" min="1" max="1000" step="1" required value="100" id="pair-deadline" aria-describedby="pair-error"></label>
+        </div>
+        <p id="pair-error" class="validation" role="alert" hidden>Enter a whole number from 1 to 1000 milliseconds.</p>
+      </fieldset>
+      <div class="actions"><button id="pair-reset" type="button">Reset delays</button></div>
+      <div id="pair-results">
+        <div class="comparison">
+          <div class="pair-card">
+            <h3>Observed together</h3>
+            <strong id="pair-observed"></strong>
+            <div class="trackScale" aria-hidden="true"><span id="pair-observed-bar"></span></div>
+            <p id="pair-count"></p>
+          </div>
+          <div class="pair-card">
+            <h3>Independence reference</h3>
+            <strong id="pair-expected"></strong>
+            <div class="trackScale" aria-hidden="true"><span id="pair-expected-bar"></span></div>
+            <p>All possible pairings within each window, averaged across windows.</p>
+          </div>
+        </div>
+        <p id="pair-summary" role="status" aria-atomic="true"></p>
+        <table class="matrix">
+          <caption>Windows cover consecutive rounds without overlap. Rates show how often both replies are late.</caption>
+          <thead><tr><th scope="col">Rounds</th><th scope="col" id="pair-margins"></th><th scope="col">Observed</th><th scope="col">Reference</th></tr></thead>
+          <tbody id="pair-rows"></tbody>
+        </table>
+        <details>
+          <summary>Inspect all 16 replies per path</summary>
+          <table class="matrix">
+            <caption>Fictional reply times in milliseconds. Late replies carry a label.</caption>
+            <thead><tr><th scope="col">Round</th><th scope="col" id="pair-left"></th><th scope="col" id="pair-right"></th></tr></thead>
+            <tbody id="pair-samples"></tbody>
+          </table>
+        </details>
+      </div>
+      <p class="caption">This exercise uses invented reply times. It cannot predict quorum reliability and has no effect on the session clock. <a href="https://qorienta.com/research/paired-delays">Read the research summary</a>.</p>
     </section>
     <section class="guide" aria-labelledby="guide-title">
       <h2 id="guide-title">Try the default policy</h2>
