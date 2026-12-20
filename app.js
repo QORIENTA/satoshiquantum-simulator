@@ -3,89 +3,167 @@
   const model = window.SessionModel;
   const get = id => document.getElementById(id);
   const panel = document.querySelector(".panel");
-  const names = { idle: "Idle", active: "Active", completed: "Passed", expired: "Expired", contained: "Isolated" };
+  const names = {idle:"Idle", active:"Active", completed:"Passed", expired:"Expired", contained:"Isolated"};
   const prompts = {
-    idle: "Start a session to enable the five virtual nodes.",
-    completed: "Check passed. The simulated key has served its one use. Start a new session to try again.",
-    expired: "Time ran out. Even a full set of approvals cannot extend the key lifetime.",
-    contained: "The alert isolated this session. A new session needs fresh approvals.",
+    idle:"Start a session to enable the virtual nodes.",
+    completed:"Check passed. This simulated key has served its one use.",
+    expired:"Time ran out. Approvals cannot extend the deadline.",
+    contained:"The alert isolated this session. A new one needs fresh approvals.",
   };
   let state = model.initial();
-  let timer;
-  // Keep elapsed time moving across a sleeping device or a delayed background tab.
-  let wallStart = 0;
-  let monotonicStart = 0;
-  let last = 0;
+  let timer, scenario = 0;
+  let wallStart = 0, monotonicStart = 0, last = 0;
+  const buttons = [];
+
+  function element(tag, text, className) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+  function button(text, className, handler) {
+    const b = element("button", text, className);
+    b.type = "button";
+    b.addEventListener("click", handler);
+    return b;
+  }
+  function download(name, data) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
+    const link = element("a");
+    link.href = url;
+    link.download = "satoshiquantum-" + name + ".json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+
+  function choices(id, count, selected) {
+    get(id).replaceChildren(...Array.from({length:count}, (_,i) => new Option(String(i+1), String(i+1))));
+    get(id).value = String(selected);
+  }
+  function setPolicy(key, p) {
+    get(key+"-ttl").value = String(p.ttl);
+    choices(key+"-count", 9, p.count);
+    choices(key+"-threshold", p.count, p.threshold);
+  }
+  function readPolicy(key) {
+    const p = {
+      ttl: Number(get(key+"-ttl").value),
+      count: Number(get(key+"-count").value),
+      threshold: Number(get(key+"-threshold").value),
+    };
+    const valid = model.validPolicy(p);
+    get(key+"-ttl").setAttribute("aria-invalid", String(!valid));
+    get(key+"-error").hidden = valid;
+    return valid ? p : null;
+  }
+
+  // The clock accounts for delayed background callbacks and system sleep.
   function elapsed() {
     last = Math.max(last, performance.now() - monotonicStart, Date.now() - wallStart);
     return last;
   }
-
-  const buttons = Array.from({length: model.nodeCount}, (_, i) => {
-    const id = i + 1;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "node";
-    const label = document.createElement("span");
-    label.textContent = "Node " + String(id).padStart(2, "0");
-    const indicator = document.createElement("span");
-    indicator.setAttribute("aria-hidden", "true");
-    button.append(label, indicator);
-    button.addEventListener("click", () => dispatch({type: "vote", id}));
-    get("nodes").append(button);
-    return {id, button, indicator};
-  });
-
   function drawClock(now) {
     const left = model.remaining(state, now);
     const text = String(Math.ceil(left / 1000)).padStart(2, "0");
     if (get("clock").textContent !== text) get("clock").textContent = text;
-    get("progress").style.strokeDashoffset = String(100 * (1 - left / model.duration));
+    get("progress").style.strokeDashoffset = String(100 * (1 - left / (state.policy.ttl*1000)));
     panel.classList.toggle("urgent", state.phase === "active" && left <= 5000);
+  }
+  function drawDiagram() {
+    const {count} = state.policy;
+    const links = get("links");
+    links.replaceChildren();
+    function shape(tag, attrs) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+      links.append(el);
+      return el;
+    }
+    model.members(count).forEach((name, i) => {
+      const angle = 2*Math.PI*i/count;
+      const x = Math.sin(angle), y = -Math.cos(angle);
+      const down = state.offline.includes(i+1);
+      const approved = state.approvals.includes(i+1);
+      const color = down ? "#ffb881" : approved ? "#66efd0" : "#779ab7";
+      const cx = 110+92*x, cy = 110+92*y;
+      shape("line", {x1:110+65*x, y1:110+65*y, x2:cx, y2:cy, stroke:color,
+        "stroke-width":2, "stroke-dasharray":down ? "3 3" : "none"});
+      shape("circle", {cx, cy, r:13, fill:approved ? color : "#102642", stroke:color, "stroke-width":1.5});
+      shape("text", {x:cx, y:cy+5, fill:approved ? "#091d36" : down ? color : "#fff",
+        "font-size":14, "text-anchor":"middle"}).textContent = name;
+    });
+    get("availability").textContent = state.offline.length+" offline · "+state.approvals.length+" approved";
+  }
+  function makeNodes(count) {
+    buttons.length = 0;
+    get("nodes").replaceChildren();
+    model.members(count).forEach((name, i) => {
+      const id = i + 1;
+      const row = element("div", "", "nodeWrap");
+      const vote = button("", "node", () => dispatch({type:"vote", id}));
+      const indicator = element("span");
+      vote.append(element("span","Node "+name), indicator);
+      const fail = button("", "fault", () => dispatch({type:"availability", id}));
+      row.append(vote, fail);
+      get("nodes").append(row);
+      buttons.push({id, name, vote, indicator, fail});
+    });
   }
 
   function drawState() {
     const active = state.phase === "active";
-    const count = state.approvals.length;
-    const ready = active && count >= model.quorum;
+    const votes = state.approvals.length;
+    const {count, threshold} = state.policy;
+    const ready = active && votes >= threshold;
     panel.dataset.phase = state.phase;
     get("phase").textContent = ready ? "Quorum reached" : names[state.phase];
+    get("live").disabled = active;
     get("main").textContent = active ? "Run check" : state.phase === "idle" ? "Start session" : "New session";
     get("alert").disabled = !active;
-    get("count").textContent = count + " of " + model.nodeCount;
-    for (const {id, button, indicator} of buttons) {
+    get("count").textContent = votes + " of " + count;
+    get("rule").textContent = "At least "+threshold+" of "+count+" required";
+    if (buttons.length !== count) makeNodes(count);
+    for (const {id, vote, indicator, fail, name} of buttons) {
       const approved = state.approvals.includes(id);
-      button.disabled = !active;
-      button.setAttribute("aria-pressed", String(approved));
-      indicator.textContent = approved ? "✓ Approved" : active ? "+ Approve" : "Inactive";
+      const down = state.offline.includes(id);
+      vote.disabled = !active || down;
+      vote.setAttribute("aria-pressed", String(approved));
+      indicator.textContent = down ? "Offline" : approved ? "✓ Approved" : active ? "+ Approve" : "Inactive";
+      fail.disabled = !active;
+      fail.textContent = down ? "Restore" : "Fail";
+      fail.dataset.down = String(down);
+      fail.setAttribute("aria-label",fail.textContent+" node "+name);
     }
-
+    drawDiagram();
     let hint = prompts[state.phase];
     if (active) {
-      const needed = model.quorum - count;
-      hint = ready ? "Three or more approvals. Run the check before time runs out."
+      const needed = threshold - votes;
+      hint = ready ? "Quorum reached. Run the check before time runs out."
+        : count - state.offline.length < threshold ? "Quorum unavailable. Restore a node and ask it to vote again."
         : "Select " + needed + " more " + (needed === 1 ? "node" : "nodes") + " to reach the threshold.";
       if (state.events[0].text.startsWith("Check blocked")) hint = "Check blocked. " + hint;
     }
     get("hint").textContent = hint;
     get("empty").hidden = state.events.length > 0;
+    get("export").disabled = state.events.length === 0;
     get("log").hidden = state.events.length === 0;
     get("log").replaceChildren(...state.events.map(event => {
-      const row = document.createElement("li");
-      const stamp = document.createElement("span");
-      stamp.textContent = (event.at / 1000).toFixed(1) + "s";
-      row.append(event.text, stamp);
+      const row = element("li");
+      row.append(event.text, element("span", (event.at / 1000).toFixed(1) + "s"));
       return row;
     }));
   }
 
   function dispatch(action) {
-    if (action.type === "start" && state.phase !== "active") {
+    const starting = action.type === "start" && state.phase !== "active";
+    if (starting) {
       wallStart = Date.now();
       monotonicStart = performance.now();
       last = 0;
     }
-    const now = action.type === "start" ? 0 : elapsed();
+    const now = starting || action.type === "reset" ? 0 : elapsed();
     const next = model.transition(state, action, now);
     if (state !== next) {
       state = next;
@@ -93,22 +171,101 @@
       if (state.phase !== "active") {
         clearInterval(timer);
         timer = undefined;
-      } else if (timer === undefined) {
-        timer = setInterval(tick, 100);
-      }
+      } else if (timer === undefined) timer = setInterval(tick, 100);
     }
     drawClock(now);
   }
-
   function tick() {
     if (state.phase === "active") dispatch({type:"tick"});
   }
+  function refreshLive() {
+    if (state.phase === "active") return;
+    const policy = readPolicy("live");
+    get("main").disabled = get("copy").disabled = !policy;
+    dispatch({type:"reset",policy:policy || model.defaults});
+    if (!policy) get("clock").textContent = "—";
+  }
 
+  const selectors = model.scenarios.map((item, i) => {
+    const control = button(item.title, "", () => {scenario=i;compare();});
+    get("scenario").append(control);
+    return control;
+  });
+  function verdict(id, trace) {
+    const p = readPolicy(id);
+    get(id+"-verdict").hidden = !p;
+    if (!p) return null;
+    const report = model.replay(p,trace);
+    get(id+"-verdict").dataset.ok = String(report.status === "Passed");
+    get(id+"-status").textContent = report.status;
+    get(id+"-time").textContent = "at "+report.at+" s";
+    get(id+"-bar").style.width = (report.at/p.ttl*100)+"%";
+    get(id+"-summary").textContent = report.at+" of "+p.ttl+" s elapsed · "+report.rows.at(-1).approvals+" of "+p.threshold+" votes at decision";
+    return report;
+  }
+  function compare() {
+    selectors.forEach((control, i)=>control.setAttribute("aria-pressed",String(scenario===i)));
+    const trace = model.scenarios[scenario];
+    const A = verdict("a",trace.events);
+    const B = verdict("b",trace.events);
+    get("export-replay").disabled = get("comparison").hidden = !A || !B;
+    if (!A || !B) return null;
+    get("rows").replaceChildren(...A.rows.map((event,i)=>{
+      const row = element("tr");
+      const label = element("th",event.label);
+      label.scope = "row";
+      row.append(element("td",event.at+" s"), label);
+      for (const status of [event.result,B.rows[i].result]) {
+        const cell = element("td",status);
+        cell.dataset.outcome = status;
+        row.append(cell);
+      }
+      return row;
+    }));
+    return {scope:"Synthetic decision replay only", scenario:trace.title, unit:"seconds",
+      events:trace.events, policies:{A,B}};
+  }
+  function restore() {
+    scenario = 0;
+    setPolicy("a",{...model.defaults,ttl:20});
+    setPolicy("b",model.defaults);
+    compare();
+  }
+
+  for (const id of ["live","a","b"]) {
+    get(id).addEventListener("input",event=>{
+      if (event.target.id===id+"-count") {
+        const count = Number(event.target.value);
+        choices(id+"-threshold",count,Math.min(count,Number(get(id+"-threshold").value)));
+      }
+      if (id==="live") refreshLive();
+      else compare();
+    });
+  }
   get("main").addEventListener("click", () => dispatch({type: state.phase === "active" ? "check" : "start"}));
   get("alert").addEventListener("click", () => dispatch({type:"alert"}));
-  get("reset").addEventListener("click", () => dispatch({type:"reset"}));
+  get("reset").addEventListener("click", () => {
+    const policy=readPolicy("live") || model.defaults;
+    setPolicy("live",policy);
+    get("main").disabled = get("copy").disabled = false;
+    readPolicy("live");
+    dispatch({type:"reset",policy});
+  });
+  get("copy").addEventListener("click",()=>{setPolicy("b",state.policy);compare();});
+  get("restore").addEventListener("click",restore);
+  get("export-replay").addEventListener("click",()=>{
+    const report = compare();
+    if (report) download("comparison", report);
+  });
+  get("export").addEventListener("click",()=>{
+    tick();
+    download("session",{scope:"Simulation only. Up to eight events in milliseconds from start.",
+      policy:state.policy, phase:state.phase, approvals:state.approvals.map(i=>model.members(state.policy.count)[i-1]),
+      offline:state.offline.map(i=>model.members(state.policy.count)[i-1]), events:[...state.events].reverse()});
+  });
   document.addEventListener("visibilitychange", tick);
   window.addEventListener("pageshow", tick);
-  drawState();
-  drawClock(0);
+  setPolicy("live",model.defaults);
+  refreshLive();
+  restore();
 })();

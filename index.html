@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SatoshiQuantum session simulator | QORIENTA</title>
-  <meta name="description" content="Explore a 30-second deadline, a three-of-five approval rule and session containment in an offline educational model.">
+  <meta name="description" content="Test a voting policy, take nodes offline and replay the same decisions under different time limits.">
   <meta name="theme-color" content="#081a32">
   <link rel="stylesheet" href="styles.css">
   <script defer src="session.js"></script>
@@ -28,9 +28,22 @@
     <div class="intro">
       <p class="eyebrow">SatoshiQuantum <span>/</span> Educational simulation</p>
       <h1>Session simulator</h1>
-      <p>Can you collect three approvals and run a check before the simulated key expires?</p>
+      <p>Can you collect enough votes before the simulated key expires? Try an outage or compare two approval policies.</p>
     </div>
     <noscript>This simulator needs JavaScript. Enable it and reopen this page.</noscript>
+    <div class="configuration">
+      <fieldset class="settings" id="live">
+          <legend>Session policy</legend>
+          <div class="fields">
+            <label>Lifetime (s)<input type="number" min="5" max="300" step="1" required value="30" id="live-ttl"></label>
+            <label>Nodes<select id="live-count"></select></label>
+            <label>Votes needed<select id="live-threshold"></select></label>
+          </div>
+          <p id="live-error" role="alert" class="validation" hidden>Enter a whole number from 5 to 300 seconds.</p>
+        </fieldset>
+      <div><p>Choose 5–300 seconds and 1–9 nodes. The policy stays fixed once you start.</p>
+        <a href="#replay">Compare two policies ↓</a></div>
+    </div>
     <div class="layout">
       <section class="panel" aria-labelledby="panel-title">
         <div class="bar">
@@ -46,9 +59,9 @@
           <div class="left">
             <div class="dial">
               <svg viewBox="0 0 220 220" fill="none" aria-hidden="true">
-                <circle class="ticks" cx="110" cy="110" r="104" pathLength="120"/>
-                <circle class="track" cx="110" cy="110" r="91"/>
-                <circle id="progress" cx="110" cy="110" r="91" pathLength="100" transform="rotate(-90 110 110)"/>
+                <g id="links"></g>
+                <circle class="track" cx="110" cy="110" r="61"/>
+                <circle id="progress" cx="110" cy="110" r="61" pathLength="100" transform="rotate(-90 110 110)"/>
               </svg>
               <div>
                 <span class="micro">Key lifetime</span>
@@ -56,11 +69,12 @@
                 <span class="units">seconds left</span>
               </div>
             </div>
+            <p class="legend" id="availability"></p>
           </div>
           <div class="right">
             <div class="votes"><h3 id="votes-title">Approvals</h3><span id="count">0 of 5</span></div>
             <div id="nodes" role="group" aria-labelledby="votes-title"></div>
-            <p class="rule">At least 3 of 5 required</p>
+            <p class="rule" id="rule">At least 3 of 5 required</p>
           </div>
         </div>
         <div class="message"><span aria-hidden="true"></span><p id="hint" role="status">Start a session to enable the five virtual nodes.</p></div>
@@ -79,14 +93,67 @@
           <p>Watch each decision appear here, starting with the newest.</p>
         </div>
         <ol id="log" aria-label="Eight most recent events" hidden></ol>
+        <button id="export" class="export" type="button" disabled>Export session (JSON)</button>
       </aside>
     </div>
+    <section class="replay" id="replay" aria-labelledby="compare-title">
+      <div class="heading">
+        <div><span>Policy replay · Simulation</span><h2 id="compare-title">One timeline, two policies</h2></div>
+        <button type="button" class="download" id="export-replay">Export comparison (JSON)</button>
+      </div>
+      <p>Change either policy for an instant replay. The clock starts at zero. A check at the exact deadline is too late.</p>
+      <div class="picks" id="scenario" role="group" aria-label="Replay scenarios"></div>
+      <div class="comparison">
+        <div>
+        <fieldset class="settings" id="a">
+          <legend>Policy A</legend>
+          <div class="fields">
+            <label>Lifetime (s)<input type="number" min="5" max="300" step="1" required value="20" id="a-ttl"></label>
+            <label>Nodes<select id="a-count"></select></label>
+            <label>Votes needed<select id="a-threshold"></select></label>
+          </div>
+          <p id="a-error" role="alert" class="validation" hidden>Enter a whole number from 5 to 300 seconds.</p>
+        </fieldset>
+        <div id="a-verdict" class="verdict">
+          <p role="status"><strong id="a-status"></strong> <span id="a-time"></span></p>
+          <div class="trackScale" aria-hidden="true"><span id="a-bar"></span></div>
+          <small id="a-summary"></small>
+        </div>
+      </div>
+        <div>
+        <fieldset class="settings" id="b">
+          <legend>Policy B</legend>
+          <div class="fields">
+            <label>Lifetime (s)<input type="number" min="5" max="300" step="1" required value="30" id="b-ttl"></label>
+            <label>Nodes<select id="b-count"></select></label>
+            <label>Votes needed<select id="b-threshold"></select></label>
+          </div>
+          <p id="b-error" role="alert" class="validation" hidden>Enter a whole number from 5 to 300 seconds.</p>
+        </fieldset>
+        <div id="b-verdict" class="verdict">
+          <p role="status"><strong id="b-status"></strong> <span id="b-time"></span></p>
+          <div class="trackScale" aria-hidden="true"><span id="b-bar"></span></div>
+          <small id="b-summary"></small>
+        </div>
+      </div>
+      </div>
+      <div class="actions">
+        <button id="copy" type="button">Copy session settings to B</button>
+        <button id="restore" type="button">Reset comparison</button>
+      </div>
+      <table id="comparison" class="matrix">
+        <caption>Events in order · Approvals count toward each policy’s threshold</caption>
+        <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Policy A</th><th scope="col">Policy B</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="caption">A failed node loses its vote. Restoring the node leaves it ready to vote again. A node outside the configured group has no vote. Replays leave your live session unchanged.</p>
+    </section>
     <section class="guide" aria-labelledby="guide-title">
-      <h2 id="guide-title">Three things to try</h2>
+      <h2 id="guide-title">Try the default policy</h2>
       <ol>
-        <li><h3>Withdraw a vote</h3><p>Approve three nodes, then select one again. Run the check with two votes and see why it stays blocked.</p></li>
+        <li><h3>Take a node offline</h3><p>Approve three nodes, then choose Fail on one. Restore it and try the check before approving again.</p></li>
         <li><h3>Wait out the clock</h3><p>Collect three approvals and wait 30 seconds. The deadline still applies once you reach the threshold.</p></li>
-        <li><h3>Interrupt a session</h3><p>Simulate an alert before running the check. Notice how the session closes and all five votes clear.</p></li>
+        <li><h3>Interrupt a session</h3><p>Simulate an alert before running the check. Notice how the session closes and its approvals clear.</p></li>
       </ol>
     </section>
   </main>

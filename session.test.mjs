@@ -81,3 +81,52 @@ test("only the latest eight events remain and reset clears the log mid-session",
   assert.equal(s.events[7].at, 1800);
   assert.deepEqual(transition(s, {type:"reset"}, 2600), initial());
 });
+
+const {defaults,validPolicy,replay,scenarios}=model;
+test("changes to the original policy cannot override the running session",()=>{
+  const settings={ttl:5,count:9,threshold:2};
+  const s=transition(initial(settings),{type:"start"},0);
+  settings.ttl=300;
+  settings.threshold=1;
+  const down=transition(approve([1,9],s),{type:"availability",id:9},1000);
+  assert.deepEqual(down.approvals,[1]);
+  assert.equal(vote(down,9,1100),down);
+  const restored=transition(down,{type:"availability",id:9},2000);
+  assert.equal(check(restored,3000).phase,"active");
+  const ready=vote(restored,9,4000);
+  assert.equal(check(ready,4999).phase,"completed");
+  assert.equal(check(ready,5000).phase,"expired");
+  const single=transition(initial({ttl:300,count:1,threshold:1}),{type:"start"},0);
+  assert.equal(vote(single,2),single);
+  assert.equal(check(vote(single,1),299999).phase,"completed");
+});
+
+test("the same trace expires under 20 seconds and passes under 30 seconds",()=>{
+  const trace=scenarios[0].events;
+  const short=replay({...defaults,ttl:20},trace);
+  const normal=replay(defaults,trace);
+  assert.deepEqual([short.status,short.at],["Expired",20]);
+  assert.deepEqual([normal.status,normal.at],["Passed",23]);
+  assert.equal(replay({...defaults,ttl:23},trace).status,"Expired");
+  assert.equal(replay({...defaults,threshold:4},trace).status,"Blocked");
+  assert.deepEqual(normal,replay(defaults,trace));
+});
+
+test("failure revokes a vote, restoration does not vote and containment wins",()=>{
+  const outage=replay(defaults,scenarios[1].events);
+  assert.deepEqual(outage.rows.map(r=>r.approvals),[1,2,3,2,2,2,2,3,3]);
+  assert.deepEqual(outage.rows.filter(r=>r.label==="Check").map(r=>r.result),["Blocked","Blocked","Passed"]);
+  assert.equal(replay(defaults,scenarios[2].events).status,"Isolated");
+  assert.equal(replay({ttl:30,count:2,threshold:2},scenarios[0].events).rows[2].result,"Outside group");
+  assert.throws(()=>replay(defaults,[[5,"check"],[1,"alert"]]),RangeError);
+});
+
+test("policy bounds reject invalid or fractional configurations",()=>{
+  for (const delta of [{ttl:4},{ttl:301},{ttl:6.5},{count:0},{count:10},{threshold:0},{threshold:6},{threshold:2.5}]) {
+    const p={...defaults,...delta};
+    assert.equal(validPolicy(p),false);
+    assert.throws(()=>replay(p,scenarios[0].events),RangeError);
+  }
+  assert.ok(validPolicy({ttl:5,count:1,threshold:1}));
+  assert.ok(validPolicy({ttl:300,count:9,threshold:9}));
+});
