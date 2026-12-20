@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SatoshiQuantum session simulator | QORIENTA</title>
+  <meta name="description" content="Explore a 30-second deadline, a three-of-five approval rule and session containment in an offline educational model.">
+  <meta name="theme-color" content="#081a32">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="session.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap brandbar">
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+          <circle cx="17" cy="17" r="12.5" stroke="currentColor" stroke-width="3.4"/>
+          <path d="m18 19 13 13" stroke="currentColor" stroke-width="3.4"/>
+          <ellipse cx="17" cy="17" rx="17" ry="6" transform="rotate(-26 17 17)" stroke="#5af0cf" stroke-width="1.6"/>
+        </svg>
+        QORIENTA
+      </div>
+      <a href="https://qorienta.com/lab/simulator">Open online lab <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <p class="eyebrow">SatoshiQuantum <span>/</span> Educational simulation</p>
+      <h1>Session simulator</h1>
+      <p>Can you collect three approvals and run a check before the simulated key expires?</p>
+    </div>
+    <noscript>This simulator needs JavaScript. Enable it and reopen this page.</noscript>
+    <div class="layout">
+      <section class="panel" aria-labelledby="panel-title">
+        <div class="bar">
+          <h2 id="panel-title">Session controls</h2>
+          <span id="phase">Idle</span>
+        </div>
+        <div class="controls">
+          <button id="main" type="button">Start session</button>
+          <button id="alert" type="button" disabled>Simulate alert</button>
+          <button id="reset" type="button">Reset</button>
+        </div>
+        <div class="board">
+          <div class="left">
+            <div class="dial">
+              <svg viewBox="0 0 220 220" fill="none" aria-hidden="true">
+                <circle class="ticks" cx="110" cy="110" r="104" pathLength="120"/>
+                <circle class="track" cx="110" cy="110" r="91"/>
+                <circle id="progress" cx="110" cy="110" r="91" pathLength="100" transform="rotate(-90 110 110)"/>
+              </svg>
+              <div>
+                <span class="micro">Key lifetime</span>
+                <strong id="clock" role="timer" aria-label="Seconds remaining">30</strong>
+                <span class="units">seconds left</span>
+              </div>
+            </div>
+          </div>
+          <div class="right">
+            <div class="votes"><h3 id="votes-title">Approvals</h3><span id="count">0 of 5</span></div>
+            <div id="nodes" role="group" aria-labelledby="votes-title"></div>
+            <p class="rule">At least 3 of 5 required</p>
+          </div>
+        </div>
+        <div class="message"><span aria-hidden="true"></span><p id="hint" role="status">Start a session to enable the five virtual nodes.</p></div>
+      </section>
+      <aside class="history" aria-labelledby="history-title">
+        <div class="bar">
+          <h2 id="history-title">Session log</h2>
+          <span class="micro">Elapsed</span>
+        </div>
+        <div id="empty">
+          <svg width="100" height="44" viewBox="0 0 100 44" fill="none" aria-hidden="true">
+            <path d="M1 23h24l8-11 10 24 11-30 9 23 7-6h29" stroke="#1c7472" stroke-width="2.6" stroke-linejoin="round"/>
+            <circle cx="70" cy="23" r="4" fill="#e9f5f4" stroke="#1c7472" stroke-width="2"/>
+          </svg>
+          <h3>Waiting for a session</h3>
+          <p>Watch each decision appear here, starting with the newest.</p>
+        </div>
+        <ol id="log" aria-label="Eight most recent events" hidden></ol>
+      </aside>
+    </div>
+    <section class="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Three things to try</h2>
+      <ol>
+        <li><h3>Withdraw a vote</h3><p>Approve three nodes, then select one again. Run the check with two votes and see why it stays blocked.</p></li>
+        <li><h3>Wait out the clock</h3><p>Collect three approvals and wait 30 seconds. The deadline still applies once you reach the threshold.</p></li>
+        <li><h3>Interrupt a session</h3><p>Simulate an alert before running the check. Notice how the session closes and all five votes clear.</p></li>
+      </ol>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p><strong>Simulation only.</strong> The key is a timer and the votes are local controls. This page performs no cryptography, network consensus, threat detection or transactions.</p>
+  </footer>
+</body>
+</html>

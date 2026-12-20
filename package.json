@@ -1,0 +1,14 @@
+{
+  "name": "satoshiquantum-simulator",
+  "version": "1.0.0",
+  "description": "An offline educational model of session expiry, approvals and containment.",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
