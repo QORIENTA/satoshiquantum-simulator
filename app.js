@@ -287,6 +287,82 @@
   });
   renderDelays();
 
+  const costRules = {
+    "available": "Accept an initial share without a retry. Choose hybrid when both shares arrive.",
+    "prefer-hybrid": "Select hybrid whenever advertised, even if it requires a retry. Every client here advertises it.",
+    "classical-only": "Select X25519 even when a hybrid share is available. A hybrid requirement excludes all these results.",
+    "require-hybrid": "Only hybrid is acceptable to this server. All clients advertise it, so the selection matches Prefer hybrid."
+  };
+  const costNames = {classical: "X25519 only", hybrid: "Hybrid only", both: "Both shares"};
+  const bytes = n => n.toLocaleString("en-US") + " B";
+  function costCard(row, scale, budget) {
+    const card = element("article");
+    const bar = element("div", "", "cost-bar");
+    bar.setAttribute("aria-hidden", "true");
+    for (const size of [row.firstBytes, row.secondBytes]) {
+      const part = element("span");
+      part.style.width = (100 * size / scale) + "%";
+      bar.append(part);
+    }
+    const facts = element("dl");
+    const margin = row.fits ? bytes(budget - row.firstBytes) + " left" : bytes(row.firstBytes - budget) + " over";
+    for (const [label, value] of [
+      ["Selected group", row.selected],
+      ["First ClientHello", bytes(row.firstBytes)],
+      ["Second ClientHello", row.retry ? bytes(row.secondBytes) : "None"],
+      ["HRR", row.retry ? "Yes" : "No"],
+      ["Added time", "+" + row.extraMs + " ms"],
+      ["First budget", margin],
+      ["Hybrid check", get("cost-require").checked ? (row.meetsPolicy ? "Met" : "Failed") : "Optional"]
+    ]) facts.append(element("dt", label), element("dd", value));
+    card.dataset.eligible = String(row.eligible);
+    card.append(element("h3", costNames[row.strategy]), element("strong", bytes(row.totalBytes) + " total"),
+      bar, facts, element("p", row.eligible ? "Eligible" : "Ineligible"));
+    return card;
+  }
+  function renderCosts() {
+    const policy = get("cost-policy").value;
+    get("cost-rule").textContent = costRules[policy];
+    const fields = ["cost-overhead", "cost-budget", "cost-rtt"].map(get);
+    const errors = [];
+    for (const input of fields) {
+      const valid = input.validity.valid;
+      input.setAttribute("aria-invalid", String(!valid));
+      if (!valid) errors.push(input.labels[0].textContent + " needs a whole number from " + input.min + " to " + input.max + ".");
+    }
+    get("cost-error").hidden = !errors.length;
+    get("cost-error").textContent = errors.join(" ");
+    get("cost-results").hidden = get("cost-download").disabled = errors.length > 0;
+    if (errors.length) return null;
+    const [overhead, budget, rtt] = fields.map(input => input.valueAsNumber);
+    const report = window.handshakeCost(policy, overhead, budget, rtt, get("cost-require").checked);
+    const scale = Math.max(...report.rows.map(row => row.totalBytes));
+    get("cost-cards").replaceChildren(...report.rows.map(row => costCard(row, scale, budget)));
+    const eligible = report.rows.filter(row => row.eligible).map(row => costNames[row.strategy]);
+    get("cost-summary").textContent = eligible.length
+      ? "Eligible initial shares under these settings — " + eligible.join(", ") + "."
+      : "No strategy meets both the selected policy and the first message budget.";
+    return report;
+  }
+  get("cost-settings").addEventListener("input", renderCosts);
+  get("cost-reset").addEventListener("click", () => {
+    const defaults = window.handshakeCost();
+    for (const name of ["policy", "overhead", "budget", "rtt"]) get("cost-" + name).value = String(defaults[name]);
+    get("cost-require").checked = defaults.requireHybrid;
+    renderCosts();
+  });
+  get("cost-download").addEventListener("click", () => {
+    const report = renderCosts();
+    if (report) download("handshake-cost", {
+      scope: "Synthetic TLS 1.3 ClientHello costs only. Both groups advertised. One modeled round trip per share retry.",
+      groups: {classical: "X25519", hybrid: "X25519MLKEM768"},
+      serverRule: costRules[report.policy],
+      units: {overhead: "non-entry bytes per ClientHello", budget: "first ClientHello bytes", rtt: "milliseconds"},
+      ...report
+    });
+  });
+  renderCosts();
+
   for (const id of ["live","a","b"]) {
     get(id).addEventListener("input",event=>{
       if (event.target.id===id+"-count") {

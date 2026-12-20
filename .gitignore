@@ -10,6 +10,8 @@
 !/session.test.mjs
 !/paired.js
 !/paired.test.mjs
+!/cost.js
+!/cost.test.mjs
 !/styles.css
 !/.github/
 !/.github/workflows/
